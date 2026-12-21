@@ -2,22 +2,29 @@
 
 namespace Database\Seeders;
 
+use App\Models\Gejala;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class GejalaSeeder extends Seeder
 {
     public function run(): void
     {
-        DB::table('gejalas')->insert([
-            ['kode_gejala' => 'G01', 'nama_gejala' => 'Gigi ngilu saat minum air dingin/panas', 'created_at' => now(), 'updated_at' => now()],
-            ['kode_gejala' => 'G02', 'nama_gejala' => 'Gigi terasa nyeri saat mengunyah makanan keras', 'created_at' => now(), 'updated_at' => now()],
-            ['kode_gejala' => 'G03', 'nama_gejala' => 'Lubang gigi terlihat besar dan dalam', 'created_at' => now(), 'updated_at' => now()],
-            ['kode_gejala' => 'G04', 'nama_gejala' => 'Gusi bengkak atau ada benjolan bernanah', 'created_at' => now(), 'updated_at' => now()],
-            ['kode_gejala' => 'G05', 'nama_gejala' => 'Sakit gigi berdenyut dan terasa hingga ke kepala', 'created_at' => now(), 'updated_at' => now()],
-            ['kode_gejala' => 'G06', 'nama_gejala' => 'Gigi sudah tinggal sisa akar saja', 'created_at' => now(), 'updated_at' => now()],
-            ['kode_gejala' => 'G07', 'nama_gejala' => 'Gigi goyang karena gusi menyusut', 'created_at' => now(), 'updated_at' => now()],
-            ['kode_gejala' => 'G08', 'nama_gejala' => 'Gigi berlubang tapi tidak terasa sakit', 'created_at' => now(), 'updated_at' => now()],
-        ]);
+        $gejalas = [
+            ['G01', 'Gigi ngilu saat minum air dingin/panas', false],
+            ['G02', 'Gigi terasa nyeri saat mengunyah makanan keras', false],
+            ['G03', 'Lubang gigi terlihat besar dan dalam', false],
+            ['G04', 'Gusi bengkak atau ada benjolan bernanah', true],
+            ['G05', 'Sakit gigi berdenyut dan terasa hingga ke kepala', true],
+            ['G06', 'Gigi sudah tinggal sisa akar saja', true],
+            ['G07', 'Gigi goyang karena gusi menyusut', true],
+            ['G08', 'Gigi berlubang tapi tidak terasa sakit', false],
+        ];
+
+        foreach ($gejalas as [$kode, $nama, $redFlag]) {
+            Gejala::updateOrCreate(
+                ['kode_gejala' => $kode],
+                ['nama_gejala' => $nama, 'is_red_flag' => $redFlag, 'is_active' => true],
+            );
+        }
     }
 }

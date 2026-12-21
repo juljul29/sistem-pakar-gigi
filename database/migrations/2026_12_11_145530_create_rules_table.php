@@ -6,23 +6,21 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
-{
-    Schema::create('rules', function (Blueprint $table) {
-        $table->id();
-        $table->string('kode_rule');     // Contoh: R01
-        $table->string('gejala_id');     // Nyambung ke kode gejala (G01)
-        $table->string('hasil_keputusan'); // Isinya: "Penambalan" atau "Pencabutan"
-        $table->timestamps();
-    });
-}
+    {
+        Schema::create('rules', function (Blueprint $table) {
+            $table->id();
+            $table->string('kode_rule', 10)->unique();
+            $table->string('tipe_hasil', 20); // fakta | keputusan
+            $table->string('kode_fakta_hasil', 30)->nullable();
+            $table->string('keputusan', 30)->nullable(); // penambalan | pencabutan
+            $table->unsignedInteger('prioritas')->default(0);
+            $table->text('penjelasan');
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+    }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('rules');

@@ -2,44 +2,72 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Gejala;
-use App\Models\Rule;
+use App\Models\Konsultasi;
+use App\Services\ForwardChainingService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule as ValidationRule;
 
 class DiagnosaController extends Controller
 {
-    public function proses(Request $request)
+    public function proses(Request $request, ForwardChainingService $forwardChaining)
     {
-        $gejalaDipilih = $request->input('gejala', []);
-        $nama = $request->input('nama');
-        $no_hp = $request->input('no_hp');
-        $alamat = $request->input('alamat');
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:100'],
+            'no_hp' => ['required', 'string', 'max:20'],
+            'alamat' => ['required', 'string'],
+            'gejala' => ['required', 'array', 'min:1'],
+            'gejala.*' => [ValidationRule::exists('gejalas', 'kode_gejala')->where('is_active', true)],
+        ], [
+            'gejala.required' => 'Pilih minimal satu gejala!',
+        ]);
 
-        if (empty($gejalaDipilih)) {
-            return redirect('/konsultasi')->with('error', 'Pilih minimal satu gejala!');
-        }
+        $gejalaTerpilih = Gejala::whereIn('kode_gejala', $data['gejala'])
+            ->orderBy('kode_gejala')
+            ->get();
+        $inferensi = $forwardChaining->proses($gejalaTerpilih);
+        $noHp = $this->normalisasiNoHp($data['no_hp']);
 
-        // 1. Ambil semua rule dari database
-        $rules = Rule::all();
+        $konsultasi = DB::transaction(function () use ($data, $noHp, $gejalaTerpilih, $inferensi) {
+            $konsultasi = Konsultasi::create([
+                'kode_registrasi' => $this->buatKodeRegistrasi(),
+                'nama' => $data['nama'],
+                'no_hp' => $noHp,
+                'alamat' => $data['alamat'],
+                'hasil' => $inferensi['hasil'],
+                'tingkat_urgensi' => $inferensi['tingkat_urgensi'],
+            ]);
 
-        // 2. Proses Forward Chaining
-        $hasil = [];
-        foreach ($rules as $rule) {
-            if (in_array($rule->gejala_id, $gejalaDipilih)) {
-                $hasil[$rule->hasil_keputusan] = ($hasil[$rule->hasil_keputusan] ?? 0) + 1;
+            $konsultasi->gejalas()->attach($gejalaTerpilih->pluck('id'));
+            foreach ($inferensi['rules_terpicu']->values() as $index => $rule) {
+                $konsultasi->rulesTerpicu()->attach($rule->id, [
+                    'urutan_terpicu' => $index + 1,
+                ]);
             }
-        }
 
-        // 3. Tentukan keputusan akhir (suara terbanyak)
-        $keputusanAkhir = 'Tidak dapat ditentukan';
-        if (!empty($hasil)) {
-            arsort($hasil);
-            $keputusanAkhir = array_key_first($hasil);
-        }
+            return $konsultasi;
+        });
 
-        // 4. Ambil detail gejala yang dipilih
-        $detailGejala = Gejala::whereIn('kode_gejala', $gejalaDipilih)->get();
+        session(['konsultasi_id' => $konsultasi->id]);
 
-        return view('hasil', compact('keputusanAkhir', 'detailGejala', 'nama', 'no_hp', 'alamat'));
+        return redirect()->route('hasil', $konsultasi->kode_registrasi);
+    }
+
+    private function normalisasiNoHp(string $noHp): string
+    {
+        $angka = preg_replace('/\D+/', '', $noHp);
+
+        return str_starts_with($angka, '0') ? '62'.substr($angka, 1) : $angka;
+    }
+
+    private function buatKodeRegistrasi(): string
+    {
+        do {
+            $kode = 'REG-'.now()->format('Ymd').'-'.Str::upper(Str::random(8));
+        } while (Konsultasi::where('kode_registrasi', $kode)->exists());
+
+        return $kode;
     }
 }
